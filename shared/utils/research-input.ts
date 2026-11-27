@@ -66,8 +66,8 @@ export function estimateMaxSearches(breadth: number, depth: number) {
  * unbounded string would be multiplied by the whole research tree.
  */
 export const researchRequestLimits = {
-  query: 4_000,
-  originalQuery: 8_000,
+  query: 20_000,
+  originalQuery: 20_000,
   language: 64,
   nodeId: 128,
 } as const

@@ -53,6 +53,7 @@ const CRW_DEFAULT_API_BASE = 'https://fastcrw.com/api'
 const YOUCOM_KEYLESS_SEARCH_URL = 'https://api.you.com/v1/agents/search'
 const YOUCOM_KEYED_SEARCH_URL = 'https://ydc-index.io/v1/search'
 const SERPLY_SEARCH_URL = 'https://api.serply.io/v1/search'
+const SEARXNG_DEFAULT_API_BASE = ''
 
 /** Single item from the You.com search API `results.web` / `results.news` arrays. */
 interface YoucomSearchResult {
@@ -91,6 +92,9 @@ export function resolveWebSearchApiBase(
   }
   if (provider === 'crw') {
     return apiBase || CRW_DEFAULT_API_BASE
+  }
+  if (provider === 'searxng') {
+    return apiBase?.trim().replace(/\/$/, '') || SEARXNG_DEFAULT_API_BASE || undefined
   }
   // tavily / google-pse / youcom do not use a configurable API base in this project
   return undefined
@@ -142,6 +146,16 @@ export function buildSearchFilters(provider: ConfigWebSearchProvider, options: W
   } else if (domains) limits.push('domains')
   if (options.intent === 'news') limits.push('news')
   if (provider === 'google-pse') return { google, firecrawl: {}, tavily: {}, limitations: limits }
+  if (provider === 'searxng') {
+    return {
+      google: {},
+      firecrawl: {},
+      tavily: {},
+      limitations: [
+        ...(hasDates ? ['time' as const] : []),
+      ],
+    }
+  }
   if (provider === 'serply') {
     // Serply proxies Google web search, so the Google URL parameters apply.
     // Domains are handled by the adapter with a `site:` clause in the query.
@@ -471,6 +485,104 @@ async function searchWithSerply(
   }
 }
 
+
+interface SearxngSearchResult {
+  url?: string
+  title?: string
+  content?: string
+  publishedDate?: string
+  score?: number
+  engine?: string
+}
+
+async function searchWithSearxng(
+  config: WebSearchConfig,
+  query: string,
+  options: WebSearchOptions,
+): Promise<WebSearchResult[]> {
+  const apiBase = resolveWebSearchApiBase('searxng', config.apiBase)
+  if (!apiBase) {
+    throw new Error('SearXNG API base URL is required. Set it to your SearXNG server URL.')
+  }
+
+  const apiUrl = new URL('/search', apiBase)
+  const domains = options.includeDomains ?? []
+  const siteClause = domains.map(domain => `site:${domain}`).join(' OR ')
+  const searchQuery = siteClause
+    ? `${query} ${domains.length > 1 ? `(${siteClause})` : siteClause}`
+    : query
+
+  apiUrl.searchParams.set('q', searchQuery)
+  apiUrl.searchParams.set('format', 'json')
+
+  // Do not pass the UI locale as SearXNG's language filter.
+  if (options.timeRange) apiUrl.searchParams.set('time_range', options.timeRange)
+  if (options.intent === 'news') apiUrl.searchParams.set('categories', 'news')
+
+  try {
+    const doFetch = config.fetch ?? fetch
+    const response = await abortable(
+      doFetch(apiUrl, {
+        headers: { Accept: 'application/json' },
+        signal: options.signal,
+      }),
+      options.signal,
+    )
+
+    if (!response.ok) {
+      let detail = ''
+      try {
+        const body = await response.json() as { error?: string; detail?: string }
+        detail = body.error || body.detail || ''
+      } catch {
+        // Keep the HTTP status if the response body is not JSON.
+      }
+      throw httpError(
+        `SearXNG search failed: ${detail || `HTTP ${response.status}`}`,
+        response.status,
+      )
+    }
+
+    const data = await response.json() as {
+      results?: SearxngSearchResult[]
+      unresponsive_engines?: [string, string][]
+    }
+
+    console.info('[SearXNG] Engines:', {
+      resultCount: data.results?.length ?? 0,
+      engines: [...new Set((data.results ?? []).map(r => r.engine).filter(Boolean))],
+      unresponsive: data.unresponsive_engines ?? [],
+    })
+
+    return (data.results ?? []).flatMap((result): WebSearchResult[] => {
+      if (!result.url) return []
+      try {
+        const url = new URL(result.url)
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') return []
+      } catch {
+        return []
+      }
+
+      const content = result.content?.trim() || result.title?.trim() || ''
+      if (!content) return []
+
+      return [{
+        content,
+        url: result.url,
+        title: result.title,
+        publishedAt: result.publishedDate,
+        score: result.score,
+        sourceType: 'search-result',
+      }]
+    }).slice(0, options.maxResults ?? 5)
+  } catch (error: unknown) {
+    if (options.signal?.aborted || isAbortError(error)) throw error
+    console.error('SearXNG search failed:', error)
+    const message = error instanceof Error ? error.message : 'Unknown error'
+    throw new Error(`SearXNG Error: ${message}`, { cause: error })
+  }
+}
+
 /** Run a single web search with the given provider config. */
 export async function searchWeb(
   config: WebSearchConfig,
@@ -492,6 +604,8 @@ export async function searchWeb(
       throw new Error('Parallel Search MCP requires Server Mode (NUXT_PUBLIC_SERVER_MODE=true).')
     case 'serply':
       return searchWithSerply(config, query, options)
+    case 'searxng':
+      return searchWithSearxng(config, query, options)
     case 'tavily':
     default:
       return searchWithTavily(config, query, options)

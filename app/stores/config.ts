@@ -17,6 +17,8 @@ function validateConfig(config: Config) {
   if (ws.provider === 'firecrawl' && !ws.apiBase && !ws.apiKey) return false
   // Either apiBase (self-host) or apiKey (cloud) is required for crw
   if (ws.provider === 'crw' && !ws.apiBase && !ws.apiKey) return false
+  // SearXNG is self-hosted and does not use an API key.
+  if (ws.provider === 'searxng' && !ws.apiBase?.trim()) return false
   if (ws.provider === 'google-pse' && (!ws.apiKey || !ws.googlePseId)) return false // Require API Key and PSE ID
   if (typeof ws.concurrencyLimit !== 'undefined' && ws.concurrencyLimit! < 1) return false
   return true

@@ -73,6 +73,9 @@
         },
         "serply": {
           "help": "Web search via the Serply API (Google results). Requires an API key; get one at {0}."
+        },
+        "searxng": {
+          "help": "Search using your self-hosted SearXNG instance. Set its base URL (for example, http://localhost:8080). No API key is required. In Local Mode, enable CORS for this app's origin in SearXNG."
         }
       },
       "concurrencyLimitHelp": "Limit the concurrent search tasks. This is useful to avoid overloading the search provider and causing requests to fail.",

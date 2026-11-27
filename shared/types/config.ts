@@ -9,7 +9,7 @@ export type ConfigAiProvider =
   | 'litellm'
 
 export type ConfigWebSearchProvider =
-  'tavily' | 'firecrawl' | 'crw' | 'google-pse' | 'youcom' | 'parallel' | 'serply'
+  | 'tavily' | 'firecrawl' | 'crw' | 'google-pse' | 'youcom' | 'parallel' | 'serply' | 'searxng'
 
 export interface ConfigAi {
   provider: ConfigAiProvider
@@ -32,7 +32,7 @@ export interface ConfigAi {
 export interface ConfigWebSearch {
   provider: ConfigWebSearchProvider
   apiKey?: string
-  /** API base. Currently only works with Firecrawl */
+  /** API base for Firecrawl-compatible providers and self-hosted SearXNG. */
   apiBase?: string
   /** Force the LLM to generate serp queries in a certain language */
   searchLanguage?: string

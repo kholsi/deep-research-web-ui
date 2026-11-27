@@ -78,7 +78,17 @@ ${researchPresetKeys
   .join('\n')}
 Pick the cheapest mode that can still answer the query well. Explain it in researchModeReason.`
       : '',
-    `You MUST respond in JSON matching this JSON schema: ${jsonSchema}`,
+    `The following JSON schema defines the required response structure:
+${jsonSchema}
+
+IMPORTANT:
+- Generate a JSON object that conforms to this schema.
+- Do NOT return, copy, or reproduce the JSON schema itself.
+- Do NOT include schema keys such as "type", "properties", "required", or "$schema" unless explicitly required by the schema.
+- Return the actual requested values.
+- If no clarification is needed, return exactly: {"questions":[]}
+- Return valid JSON only, without Markdown fences or explanations.`,
+
     languagePrompt(language),
   ]
     .filter(Boolean)

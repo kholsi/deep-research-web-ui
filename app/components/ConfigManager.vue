@@ -115,6 +115,14 @@
       supportsCustomApiBase: true,
     },
     {
+      label: 'SearXNG',
+      value: 'searxng',
+      help: 'settings.webSearch.providers.searxng.help',
+      // Only kept for easy reference in i18n Ally
+      _help: t('settings.webSearch.providers.searxng.help'),
+      supportsCustomApiBase: true,
+    },
+    {
       label: 'Google PSE',
       value: 'google-pse',
       help: 'settings.webSearch.providers.google-pse.help',
@@ -382,10 +390,11 @@
                 />
               </UFormField>
               <UFormField
+                v-if="config.webSearch.provider !== 'searxng'"
                 :label="$t('settings.webSearch.apiKey')"
                 :required="
                   !config.webSearch.apiBase &&
-                  !['youcom', 'parallel'].includes(config.webSearch.provider)
+                  !['youcom', 'parallel', 'searxng'].includes(config.webSearch.provider)
                 "
               >
                 <PasswordInput

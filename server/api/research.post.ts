@@ -153,6 +153,9 @@ export function createServerWebSearch(runtimeConfig: RuntimeConfig): WebSearchFu
     if (provider === 'firecrawl' || provider === 'crw') {
       return searchWeb({ ...sharedConfig, apiKey: runtimeConfig.webSearchApiKey }, query, options)
     }
+    if (provider === 'searxng') {
+      return searchWeb(sharedConfig, query, options)
+    }
     if (provider === 'google-pse' && !runtimeConfig.public.googlePseId) {
       throw new Error('NUXT_PUBLIC_GOOGLE_PSE_ID environment variable not set.')
     }
